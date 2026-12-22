@@ -1202,7 +1202,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     {boldCustomWords.length > 0 && (
                       <button
                         type="button"
-                        onClick={() => setBoldCustomWords([])}
+                        onClick={async () => {
+                          setBoldCustomWords([]);
+                          await onSaveCharacterConfig({ boldCustomWords: [] });
+                          setSaveBanner("Custom words cleared & synced to Supabase!");
+                          setTimeout(() => setSaveBanner(null), 2500);
+                        }}
                         className="text-[10px] font-mono text-rose-400 hover:text-rose-200 underline shrink-0 cursor-pointer"
                       >
                         Clear All
@@ -1215,32 +1220,44 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       type="text"
                       value={newCustomWord}
                       onChange={(e) => setNewCustomWord(e.target.value)}
-                      onKeyDown={(e) => {
+                      onKeyDown={async (e) => {
                         if (e.key === "Enter") {
                           e.preventDefault();
                           const parts = newCustomWord
-                            .split(",")
+                            .split(/[,\n]+/)
                             .map((w) => w.trim())
                             .filter(Boolean);
                           if (parts.length > 0) {
-                            setBoldCustomWords((prev) => Array.from(new Set([...prev, ...parts])));
+                            const nextWords = Array.from(new Set([...boldCustomWords, ...parts]));
+                            setBoldCustomWords(nextWords);
                             setNewCustomWord("");
+                            const ok = await onSaveCharacterConfig({ boldCustomWords: nextWords });
+                            if (ok) {
+                              setSaveBanner(`Saved ${nextWords.length} custom words to Supabase!`);
+                              setTimeout(() => setSaveBanner(null), 2500);
+                            }
                           }
                         }
                       }}
-                      placeholder="Type custom Bangla/English slang word or phrase and press Enter..."
+                      placeholder="Type custom Bangla/English word or phrase and press Enter..."
                       className="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-white/10 text-slate-100 font-mono text-xs focus:outline-none focus:border-rose-400"
                     />
                     <button
                       type="button"
-                      onClick={() => {
+                      onClick={async () => {
                         const parts = newCustomWord
-                          .split(",")
+                          .split(/[,\n]+/)
                           .map((w) => w.trim())
                           .filter(Boolean);
                         if (parts.length > 0) {
-                          setBoldCustomWords((prev) => Array.from(new Set([...prev, ...parts])));
+                          const nextWords = Array.from(new Set([...boldCustomWords, ...parts]));
+                          setBoldCustomWords(nextWords);
                           setNewCustomWord("");
+                          const ok = await onSaveCharacterConfig({ boldCustomWords: nextWords });
+                          if (ok) {
+                            setSaveBanner(`Saved ${nextWords.length} custom words to Supabase!`);
+                            setTimeout(() => setSaveBanner(null), 2500);
+                          }
                         }
                       }}
                       className="px-3 py-2 rounded-xl bg-rose-500/25 hover:bg-rose-500/35 border border-rose-400/40 text-rose-100 font-mono text-xs font-bold flex items-center gap-1 cursor-pointer"
@@ -1259,7 +1276,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           {word}
                           <button
                             type="button"
-                            onClick={() => setBoldCustomWords((prev) => prev.filter((w) => w !== word))}
+                            onClick={async () => {
+                              const nextWords = boldCustomWords.filter((w) => w !== word);
+                              setBoldCustomWords(nextWords);
+                              await onSaveCharacterConfig({ boldCustomWords: nextWords });
+                            }}
                             className="text-rose-300 hover:text-white cursor-pointer"
                             title="Remove word"
                           >
