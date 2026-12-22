@@ -176,7 +176,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [boldCustomWords, setBoldCustomWords] = useState<string[]>(
     Array.isArray(characterConfig?.boldCustomWords) ? characterConfig.boldCustomWords : []
   );
+  const boldCustomWordsRef = React.useRef<string[]>(boldCustomWords);
   const [newCustomWord, setNewCustomWord] = useState("");
+  const [customWordsStatus, setCustomWordsStatus] = useState<string | null>(null);
   const [boldEngine, setBoldEngine] = useState<"live" | "pipeline">(
     characterConfig?.boldEngine || "live"
   );
@@ -212,7 +214,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       setVoiceCuteness(characterConfig.voiceCuteness || "cute");
       setAffectiveDialog(characterConfig.affectiveDialog);
       setBoldSlangStyle(characterConfig.boldSlangStyle);
-      setBoldCustomWords(Array.isArray(characterConfig.boldCustomWords) ? characterConfig.boldCustomWords : []);
+      if (Array.isArray(characterConfig.boldCustomWords)) {
+        setBoldCustomWords(characterConfig.boldCustomWords);
+        boldCustomWordsRef.current = characterConfig.boldCustomWords;
+      }
       setBoldEngine(characterConfig.boldEngine || "live");
       setBoldSystemPrompt(characterConfig.boldSystemPrompt);
       setBoldLlmModel(characterConfig.boldLlmModel);
@@ -354,6 +359,21 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     e.preventDefault();
     setSavingConfig(true);
     setSaveBanner(null);
+    // Also include any pending text typed in the custom-word input even if user clicked Save directly
+    const pendingParts = newCustomWord
+      .split(/[,\n]+/)
+      .map((w) => w.trim())
+      .filter(Boolean);
+    const mergedCustomWords =
+      pendingParts.length > 0
+        ? Array.from(new Set([...boldCustomWordsRef.current, ...pendingParts]))
+        : boldCustomWordsRef.current;
+    if (pendingParts.length > 0) {
+      boldCustomWordsRef.current = mergedCustomWords;
+      setBoldCustomWords(mergedCustomWords);
+      setNewCustomWord("");
+    }
+
     const ok = await onSaveCharacterConfig({
       ownerName: ownerName.trim() || "Adnan",
       ownerNickname: ownerNickname.trim() || "Baby",
@@ -361,7 +381,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       voiceCuteness,
       affectiveDialog,
       boldSlangStyle: boldSlangStyle.trim(),
-      boldCustomWords,
+      boldCustomWords: mergedCustomWords,
       boldEngine,
       boldSystemPrompt: boldSystemPrompt.trim(),
       boldLlmModel: boldLlmModel.trim() || "qwen/qwen-2.5-72b-instruct",
@@ -1203,10 +1223,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <button
                         type="button"
                         onClick={async () => {
+                          boldCustomWordsRef.current = [];
                           setBoldCustomWords([]);
-                          await onSaveCharacterConfig({ boldCustomWords: [] });
-                          setSaveBanner("Custom words cleared & synced to Supabase!");
-                          setTimeout(() => setSaveBanner(null), 2500);
+                          setCustomWordsStatus("Saving...");
+                          const ok = await onSaveCharacterConfig({ boldCustomWords: [] });
+                          setCustomWordsStatus(ok ? "Cleared & saved ✓" : "Save failed — unlock Admin Mode!");
+                          setTimeout(() => setCustomWordsStatus(null), 3000);
                         }}
                         className="text-[10px] font-mono text-rose-400 hover:text-rose-200 underline shrink-0 cursor-pointer"
                       >
@@ -1228,14 +1250,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             .map((w) => w.trim())
                             .filter(Boolean);
                           if (parts.length > 0) {
-                            const nextWords = Array.from(new Set([...boldCustomWords, ...parts]));
+                            const nextWords = Array.from(new Set([...boldCustomWordsRef.current, ...parts]));
+                            boldCustomWordsRef.current = nextWords;
                             setBoldCustomWords(nextWords);
                             setNewCustomWord("");
+                            setCustomWordsStatus("Saving...");
                             const ok = await onSaveCharacterConfig({ boldCustomWords: nextWords });
-                            if (ok) {
-                              setSaveBanner(`Saved ${nextWords.length} custom words to Supabase!`);
-                              setTimeout(() => setSaveBanner(null), 2500);
-                            }
+                            setCustomWordsStatus(ok ? `Saved (${nextWords.length}) ✓` : "Save failed — unlock Admin Mode!");
+                            setTimeout(() => setCustomWordsStatus(null), 3000);
                           }
                         }
                       }}
@@ -1250,14 +1272,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           .map((w) => w.trim())
                           .filter(Boolean);
                         if (parts.length > 0) {
-                          const nextWords = Array.from(new Set([...boldCustomWords, ...parts]));
+                          const nextWords = Array.from(new Set([...boldCustomWordsRef.current, ...parts]));
+                          boldCustomWordsRef.current = nextWords;
                           setBoldCustomWords(nextWords);
                           setNewCustomWord("");
+                          setCustomWordsStatus("Saving...");
                           const ok = await onSaveCharacterConfig({ boldCustomWords: nextWords });
-                          if (ok) {
-                            setSaveBanner(`Saved ${nextWords.length} custom words to Supabase!`);
-                            setTimeout(() => setSaveBanner(null), 2500);
-                          }
+                          setCustomWordsStatus(ok ? `Saved (${nextWords.length}) ✓` : "Save failed — unlock Admin Mode!");
+                          setTimeout(() => setCustomWordsStatus(null), 3000);
                         }
                       }}
                       className="px-3 py-2 rounded-xl bg-rose-500/25 hover:bg-rose-500/35 border border-rose-400/40 text-rose-100 font-mono text-xs font-bold flex items-center gap-1 cursor-pointer"
@@ -1265,6 +1287,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <Plus size={13} /> Add
                     </button>
                   </div>
+
+                  {customWordsStatus && (
+                    <div
+                      className={`text-[10px] font-mono ${
+                        customWordsStatus.includes("failed") ? "text-amber-300" : "text-emerald-300"
+                      }`}
+                    >
+                      {customWordsStatus}
+                    </div>
+                  )}
 
                   {boldCustomWords.length > 0 ? (
                     <div className="flex flex-wrap gap-1.5 pt-1">
@@ -1277,9 +1309,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           <button
                             type="button"
                             onClick={async () => {
-                              const nextWords = boldCustomWords.filter((w) => w !== word);
+                              const nextWords = boldCustomWordsRef.current.filter((w) => w !== word);
+                              boldCustomWordsRef.current = nextWords;
                               setBoldCustomWords(nextWords);
-                              await onSaveCharacterConfig({ boldCustomWords: nextWords });
+                              setCustomWordsStatus("Saving...");
+                              const ok = await onSaveCharacterConfig({ boldCustomWords: nextWords });
+                              setCustomWordsStatus(ok ? `Saved (${nextWords.length}) ✓` : "Save failed — unlock Admin Mode!");
+                              setTimeout(() => setCustomWordsStatus(null), 3000);
                             }}
                             className="text-rose-300 hover:text-white cursor-pointer"
                             title="Remove word"
