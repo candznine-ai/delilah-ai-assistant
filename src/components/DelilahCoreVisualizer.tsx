@@ -485,13 +485,7 @@ export const DelilahCoreVisualizer: React.FC<DelilahCoreVisualizerProps> = ({
             />
           </div>
 
-          {/* Subtle Live Emotion Pill */}
-          {activeEmotion !== "idle" && emotionMeta.label && (
-            <div className="absolute top-6 left-1/2 -translate-x-1/2 z-20 px-3 py-1 rounded-full bg-slate-950/75 backdrop-blur-md border border-white/15 text-[10px] font-mono tracking-widest text-white/90 flex items-center gap-1.5 shadow-lg">
-              <span>{emotionMeta.emoji}</span>
-              <span>{emotionMeta.label}</span>
-            </div>
-          )}
+          {/* Emotion pill removed so mobile screens never cover DELILAH's face */}
 
           {hasError && (
             <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#05060f]/90 backdrop-blur-md rounded-3xl p-6 text-center z-50 border border-white/5 shadow-2xl">
