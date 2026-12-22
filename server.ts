@@ -60,6 +60,7 @@ import {
   dbDeleteConversation,
   dbExportFullBackup,
 } from "./server_db";
+import { cloudSaveCharacterConfig } from "./server_cloud_sync";
 import {
   getManagedEnvSummary,
   testConfiguredApis,
@@ -224,7 +225,7 @@ async function startServer() {
     });
   });
 
-  app.put("/api/character", requireAdmin, (req, res) => {
+  app.put("/api/character", requireAdmin, async (req, res) => {
     try {
       const allowedFields = [
         "assistantName",
@@ -250,7 +251,8 @@ async function startServer() {
         }
       }
 
-      const updated = saveCharacterConfig(patch);
+      const updated = saveCharacterConfig(patch, { skipCloudSync: true });
+      await cloudSaveCharacterConfig(updated).catch(() => {});
       res.json({
         success: true,
         config: updated,
@@ -2467,7 +2469,7 @@ Output ONLY the raw updated file content.`;
   initDelilahDatabase();
   const cloudInit = await hydrateDatabaseFromCloud();
   if (cloudInit.characterConfig) {
-    saveCharacterConfig(cloudInit.characterConfig);
+    saveCharacterConfig(cloudInit.characterConfig, { skipCloudSync: true });
   }
   const dbStats = dbGetStats();
 
