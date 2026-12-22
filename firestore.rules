@@ -1,0 +1,72 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && (
+        request.auth.token.email == "candznine@gmail.com" ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "admin")
+      );
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'role']) &&
+             data.uid is string &&
+             data.email is string &&
+             data.role in ['admin', 'user'];
+    }
+
+    function isValidMemory(data) {
+      return data.keys().hasAll(['id', 'userId', 'category', 'key', 'value']) &&
+             data.id is string &&
+             data.userId is string &&
+             data.category is string &&
+             data.key is string &&
+             data.value is string;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['id', 'actorEmail', 'action', 'timestamp']) &&
+             data.id is string &&
+             data.actorEmail is string &&
+             data.action is string &&
+             data.timestamp is string;
+    }
+
+    // User Profile collection — non-admins cannot self-escalate role!
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isValidUser(request.resource.data) && (
+        isAdmin() || (isOwner(userId) && request.resource.data.role == 'user')
+      );
+      allow update: if isValidUser(request.resource.data) && (
+        isAdmin() || (isOwner(userId) && request.resource.data.role == resource.data.role)
+      );
+      allow delete: if isAdmin();
+
+      // Subcollection for memories
+      match /memories/{memoryId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create, update: if (isOwner(userId) || isAdmin()) && isValidMemory(request.resource.data);
+        allow delete: if isOwner(userId) || isAdmin();
+      }
+    }
+
+    // System audit logs - Admin access only
+    match /audit_logs/{logId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && isValidAuditLog(request.resource.data);
+      allow update, delete: if false; // Audit logs are append-only and immutable
+    }
+  }
+}

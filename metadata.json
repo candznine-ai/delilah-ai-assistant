@@ -1,0 +1,11 @@
+{
+  "name": "Adnan's DELILAH AI Assistant",
+  "description": "A lightweight, iOS-ready real-time voice-to-voice holographic companion named DELILAH with expressive emotional speech, User/Admin PIN separation, and an Admin-only BOLD persona engine.",
+  "requestFramePermissions": [
+    "microphone",
+    "display-capture"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
