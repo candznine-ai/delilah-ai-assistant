@@ -198,9 +198,9 @@ async function startServer() {
   // CHARACTER BIBLE & ADMIN BOLD CONFIG
   // ==========================================
 
-  app.get("/api/character", (req, res) => {
-    const config = loadCharacterConfig();
+  app.get("/api/character", async (req, res) => {
     const isAdmin = isRequestAdmin(req);
+    let config = loadCharacterConfig();
 
     if (!isAdmin) {
       return res.json({
@@ -215,6 +215,18 @@ async function startServer() {
         availableVoices: AVAILABLE_LIVE_VOICES,
       });
     }
+
+    // Keep Render & localhost in sync: pull latest character_config from Supabase if newer
+    try {
+      const remote = await hydrateDatabaseFromCloud();
+      if (remote.characterConfig && remote.characterConfig.updatedAt) {
+        const remoteTs = Date.parse(remote.characterConfig.updatedAt) || 0;
+        const localTs = Date.parse(config.updatedAt || "") || 0;
+        if (remoteTs > localTs) {
+          config = saveCharacterConfig(remote.characterConfig, { skipCloudSync: true });
+        }
+      }
+    } catch {}
 
     return res.json({
       isAdmin: true,
