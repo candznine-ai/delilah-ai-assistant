@@ -93,11 +93,14 @@ export function loadCharacterConfig(): CharacterConfig {
   } catch (err) {
     console.warn("[CharacterConfig] Failed reading config, using defaults:", err);
   }
-  saveCharacterConfig(DEFAULT_CHARACTER_CONFIG);
+  saveCharacterConfig(DEFAULT_CHARACTER_CONFIG, { skipCloudSync: true });
   return { ...DEFAULT_CHARACTER_CONFIG };
 }
 
-export function saveCharacterConfig(next: Partial<CharacterConfig>): CharacterConfig {
+export function saveCharacterConfig(
+  next: Partial<CharacterConfig>,
+  options?: { skipCloudSync?: boolean }
+): CharacterConfig {
   const current = fsSync.existsSync(CHARACTER_CONFIG_FILE)
     ? (() => {
         try {
@@ -119,7 +122,9 @@ export function saveCharacterConfig(next: Partial<CharacterConfig>): CharacterCo
   } catch (err) {
     console.error("[CharacterConfig] Failed writing config:", err);
   }
-  void cloudSaveCharacterConfig(merged).catch(() => {});
+  if (!options?.skipCloudSync) {
+    void cloudSaveCharacterConfig(merged).catch(() => {});
+  }
   return merged;
 }
 
