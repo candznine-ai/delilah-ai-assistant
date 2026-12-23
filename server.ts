@@ -2188,7 +2188,7 @@ Output ONLY the raw updated file content.`;
             } else if (fc.name === "recallPastConversations" && isAdmin) {
               try {
                 const query = String((fc.args as any)?.query || "").trim();
-                const found = dbSearchEverything(query, 8);
+                const found = dbSearchEverything(query, 8, activePersona === "bold" ? "bold" : "non_bold");
                 const memLines = found.memories.map((m) => `[Memory:${m.category}] ${m.text}`);
                 const msgLines = found.messages.map((m) => {
                   const when = new Date(m.createdAt).toLocaleString("en-US", {
