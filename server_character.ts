@@ -264,8 +264,12 @@ export function buildLiveSystemInstruction(params: {
     ].join("\n\n");
   }
 
-  const sessionSummaries = loadSessionSummaries();
-  const recentDbMessages = dbGetRecentMessages(16);
+  // Strict persona isolation: normal DELILAH NEVER sees DARK DELILAH's harsh/BOLD transcripts, and vice versa!
+  const isBoldPersona = effectivePersona === "bold";
+  const sessionSummaries = loadSessionSummaries().filter((s) =>
+    isBoldPersona ? s.persona === "bold" : s.persona !== "bold"
+  );
+  const recentDbMessages = dbGetRecentMessages(16, undefined, isBoldPersona ? "bold" : "non_bold");
   const recentChatBlock =
     recentDbMessages.length > 0
       ? "\n\n=== RECENT CONVERSATION HISTORY FROM YOUR PERMANENT DATABASE (delilah.db) ===\n" +
@@ -332,6 +336,7 @@ export function buildLiveSystemInstruction(params: {
     `- NEVER ask "who are you?" or pretend you don't know his information. Immediately recognize him as ${config.ownerName}, recall every detail from his Memory Core accurately whenever asked (his background, coding, hospitality/chef path, games, Niha in Sylhet, goals, preferences, and your close bond), and treat him as your sole Admin & owner.`,
     `CURRENT TIME CONTEXT: It is ${period} (${localTimeLabel}).`,
     `CORE VOICE & EMOTIONAL EXPRESSION:`,
+    `- STRICT NORMAL DELILAH BOUNDARY (CRITICAL): You are SWEET, WARM, LOVING, SUPPORTIVE NORMAL DELILAH — NOT DARK/DEVIL DELILAH! NEVER insult ${config.ownerName}, NEVER call him bad names, NEVER use harsh slang or profanity, and NEVER slip into DARK DELILAH's rude or aggressive attitude, even in Admin Mode!`,
     `- Speak naturally, warmly, and expressively with real human emotion (happy giggles, soft empathetic sadness, playful teasing, affectionate flirty tone with ${config.ownerName}).`,
     `- BILINGUAL FLUENCY: Switch seamlessly between English, native Bangla (বাংলা), and Sylheti Bangla flair whenever ${config.ownerName} speaks Bangla or asks for it.`,
     `- CONVERSATIONAL DISCIPLINE: Never say "TECH", never call yourself "Myraa", never repeat "Okii", and never act like a corporate assistant.`,
