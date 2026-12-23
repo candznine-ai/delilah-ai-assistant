@@ -381,16 +381,26 @@ export function dbLogMessage(params: {
   return msgId;
 }
 
-export function dbGetRecentMessages(limit: number = 24, excludeConversationId?: string): MessageRow[] {
+export function dbGetRecentMessages(
+  limit: number = 24,
+  excludeConversationId?: string,
+  personaFilter?: "bold" | "non_bold"
+): MessageRow[] {
   const db = getDb();
   const safeLimit = Math.max(1, Math.min(limit, 100));
+  const personaClause =
+    personaFilter === "bold"
+      ? "AND m.persona = 'bold'"
+      : personaFilter === "non_bold"
+      ? "AND m.persona != 'bold'"
+      : "";
   const rows = excludeConversationId
     ? (db
         .prepare(
           `SELECT m.id, m.conversation_id as conversationId, m.role, m.persona, m.content, m.emotion, m.created_at as createdAt
            FROM messages m
            JOIN conversations c ON c.id = m.conversation_id
-           WHERE c.mode = 'admin' AND m.conversation_id != ?
+           WHERE c.mode = 'admin' ${personaClause} AND m.conversation_id != ?
            ORDER BY m.id DESC
            LIMIT ?`
         )
@@ -400,7 +410,7 @@ export function dbGetRecentMessages(limit: number = 24, excludeConversationId?: 
           `SELECT m.id, m.conversation_id as conversationId, m.role, m.persona, m.content, m.emotion, m.created_at as createdAt
            FROM messages m
            JOIN conversations c ON c.id = m.conversation_id
-           WHERE c.mode = 'admin'
+           WHERE c.mode = 'admin' ${personaClause}
            ORDER BY m.id DESC
            LIMIT ?`
         )
@@ -461,14 +471,21 @@ function buildFtsQuery(raw: string): string {
 
 export function dbSearchEverything(
   query: string,
-  limit: number = 12
+  limit: number = 12,
+  personaFilter?: "bold" | "non_bold"
 ): { memories: Memory[]; messages: MessageRow[] } {
   const db = getDb();
   const clean = (query || "").trim();
+  const personaClause =
+    personaFilter === "bold"
+      ? "AND m.persona = 'bold'"
+      : personaFilter === "non_bold"
+      ? "AND m.persona != 'bold'"
+      : "";
   if (!clean) {
     return {
       memories: dbGetAllMemories().slice(0, limit),
-      messages: dbGetRecentMessages(limit),
+      messages: dbGetRecentMessages(limit, undefined, personaFilter),
     };
   }
 
@@ -499,7 +516,7 @@ export function dbSearchEverything(
            FROM messages_fts f
            JOIN messages m ON m.id = f.msg_id
            JOIN conversations c ON c.id = m.conversation_id
-           WHERE c.mode = 'admin' AND messages_fts MATCH ?
+           WHERE c.mode = 'admin' ${personaClause} AND messages_fts MATCH ?
            ORDER BY m.id DESC
            LIMIT ?`
         )
@@ -525,7 +542,7 @@ export function dbSearchEverything(
         `SELECT m.id, m.conversation_id as conversationId, m.role, m.persona, m.content, m.emotion, m.created_at as createdAt
          FROM messages m
          JOIN conversations c ON c.id = m.conversation_id
-         WHERE c.mode = 'admin' AND m.content LIKE ?
+         WHERE c.mode = 'admin' ${personaClause} AND m.content LIKE ?
          ORDER BY m.id DESC
          LIMIT ?`
       )
